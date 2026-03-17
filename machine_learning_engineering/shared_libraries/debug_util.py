@@ -15,6 +15,9 @@ from machine_learning_engineering.shared_libraries import code_util
 from machine_learning_engineering.shared_libraries import common_util
 from machine_learning_engineering.shared_libraries import check_leakage_util
 from machine_learning_engineering.shared_libraries import config
+from machine_learning_engineering.shared_libraries.logger import get_logger
+
+log = get_logger("debug_util")
 
 
 def check_rollback(
@@ -32,6 +35,7 @@ def check_rollback(
     result_dict = callback_context.state.get(code_execution_result_state_key, {})
     if result_dict.get("returncode", 1) == 1:
         # Rollback is needed
+        log.warning(f"Rollback needed for agent: {agent_name}")
         callback_context.state[code_execution_result_state_key] = {}
     return None
 
@@ -168,9 +172,10 @@ def get_code_from_response(
     do_eval: bool = True,
 ) -> Optional[llm_response_module.LlmResponse]:
     """Gets the code from the response."""
+    agent_name = callback_context.agent_name
+    log.info(f"Extracting code from response for agent: {agent_name}")
     response_text = common_util.get_text_from_response(llm_response)
     code = response_text.replace("```python", "").replace("```", "")
-    agent_name = callback_context.agent_name
     suffix = code_util.get_updated_suffix(callback_context=callback_context)
     code_state_key = code_util.get_code_state_key(
         agent_name=agent_name,

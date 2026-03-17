@@ -6,6 +6,9 @@ import os
 import time
 
 from google.adk.agents import callback_context as callback_context_module
+from machine_learning_engineering.shared_libraries.logger import get_logger
+
+log = get_logger("code_util")
 
 
 class Result:
@@ -21,6 +24,7 @@ def run_python_code(
     py_filepath: str,
     exec_timeout: int,
 ) -> dict[str, Any]:
+    log.info(f"Running Python code: {py_filepath} in {run_cwd}")
     start_time = time.time()
     output_filepath = os.path.join(run_cwd, py_filepath)
     with open(output_filepath, "w", encoding="utf-8") as f:
@@ -34,6 +38,7 @@ def run_python_code(
             timeout=exec_timeout,
         )
     except Exception as e:
+        log.error(f"Code execution error: {e}")
         result = Result(returncode=1, stdout="", stderr=str(e))
     end_time = time.time()
     execution_time = end_time - start_time
@@ -43,6 +48,9 @@ def run_python_code(
         "stderr": result.stderr,
         "execution_time": execution_time,
     }
+    log.info(f"Code execution completed: returncode={result.returncode}, time={execution_time:.2f}s")
+    if result.returncode != 0:
+        log.warning(f"Code execution failed with stderr: {result.stderr[:500]}")
     return result_dict
 
 
@@ -188,6 +196,7 @@ def evaluate_code(
     callback_context: callback_context_module.CallbackContext,
 ) -> None:
     """Evaluates the given code."""
+    log.info(f"Evaluating code for agent: {callback_context.agent_name}")
     lower = callback_context.state.get("lower", True)
     exec_timeout = callback_context.state.get("exec_timeout", 1800)
     agent_name = callback_context.agent_name

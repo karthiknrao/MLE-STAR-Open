@@ -18,6 +18,9 @@ from machine_learning_engineering.sub_agents.initialization import prompt
 from machine_learning_engineering.shared_libraries import debug_util
 from machine_learning_engineering.shared_libraries import common_util
 from machine_learning_engineering.shared_libraries import config
+from machine_learning_engineering.shared_libraries.logger import get_logger
+
+log = get_logger("init_agent")
 
 
 def get_model_candidates(
@@ -28,13 +31,15 @@ def get_model_candidates(
     task_id = callback_context.agent_name.split("_")[-1]
     workspace_dir = callback_context.state.get("workspace_dir", "")
     task_name = callback_context.state.get("task_name", "")
-    num_model_candidates = callback_context.state.get("num_model_candidates", 2) 
+    num_model_candidates = callback_context.state.get("num_model_candidates", 2)
     run_cwd = os.path.join(workspace_dir, task_name, task_id)
+    log.info(f"Getting model candidates for task_id={task_id}")
     try:
         response_text = common_util.get_text_from_response(llm_response)
         start_idx, end_idx = response_text.find("["), response_text.rfind("]")+1
         result = response_text[start_idx:end_idx]
         models = ast.literal_eval(result)[:num_model_candidates]
+        log.info(f"Found {len(models)} model candidates")
         for j, model in enumerate(models):
             model_description = ""
             model_description += f"## Model name\n"
@@ -49,8 +54,10 @@ def get_model_candidates(
             }
             with open(os.path.join(run_cwd, "model_candidates", f"model_{j+1}.txt"), "w") as f:
                 f.write(model_description)
+            log.info(f"Saved model candidate {j+1}: {model['model_name']}")
         callback_context.state[f"init_{task_id}_model_finish"] = True
-    except:
+    except Exception as e:
+        log.error(f"Failed to get model candidates: {e}")
         return None
     return None
 
@@ -60,10 +67,12 @@ def get_task_summary(
     llm_response: llm_response_module.LlmResponse,
 ) -> Optional[llm_response_module.LlmResponse]:
     """Gets the task summary."""
+    log.info("Getting task summary")
     response_text = common_util.get_text_from_response(llm_response)
     task_type = callback_context.state.get("task_type", "Unknown Task")
     task_summary = f"Task: {task_type}\n{response_text}"
     callback_context.state["task_summary"] = task_summary
+    log.info(f"Task summary created for type: {task_type}")
     return None
 
 
@@ -140,6 +149,7 @@ def rank_candidate_solutions(
     task_id = callback_context.agent_name.split("_")[-1]
     run_cwd = os.path.join(workspace_dir, task_name, task_id)
     num_model_candidates = callback_context.state.get("num_model_candidates", 2)
+    log.info(f"Ranking candidate solutions for task_id={task_id}")
     performance_results = []
     for k in range(num_model_candidates):
         model_id = k + 1
@@ -151,12 +161,14 @@ def rank_candidate_solutions(
             performance_results.append(
                 (init_code_exec_result.get("score", 0.0), init_code, init_code_exec_result)
             )
+            log.info(f"Model {model_id} score: {init_code_exec_result.get('score', 0.0)}")
     if callback_context.state.get("lower", True):
         performance_results.sort(key=lambda x: x[0])
     else:
         performance_results.sort(key=lambda x: x[0], reverse=True)
     best_score = performance_results[0][0]
     base_solution = performance_results[0][1].replace("```python", "").replace("```", "")
+    log.info(f"Best score: {best_score} (lower is better: {callback_context.state.get('lower', True)})")
     callback_context.state[f"performance_results_{task_id}"] = performance_results
     callback_context.state[f"best_score_{task_id}"] = best_score
     callback_context.state[f"base_solution_{task_id}"] = base_solution
@@ -177,6 +189,7 @@ def select_best_solution(
     task_id = callback_context.agent_name.split("_")[-1]
     run_cwd = os.path.join(workspace_dir, task_name, task_id)
     best_idx = callback_context.state.get(f"best_idx_{task_id}", 0)
+    log.info(f"Selecting best solution for task_id={task_id}, best_idx={best_idx}")
     response = callback_context.state.get(f"merger_code_{task_id}_{best_idx}", "")
     result_dict = callback_context.state.get(
         f"merger_code_exec_result_{task_id}_{best_idx}", {}
@@ -187,6 +200,7 @@ def select_best_solution(
         f.write(code_text)
     callback_context.state[f"train_code_0_{task_id}"] = code_text
     callback_context.state[f"train_code_exec_result_0_{task_id}"] = result_dict
+    log.info(f"Best solution saved to {output_filepath}")
     return None
 
 
@@ -207,16 +221,19 @@ def update_merger_states(
         f"merger_code_exec_result_{task_id}_{reference_idx}", {}
     )
     score = result_dict["score"]
+    log.info(f"Updating merger states: task_id={task_id}, reference_idx={reference_idx}, score={score}")
     if lower:
         if score <= best_score:
             best_score = score
             base_solution = merged_code.replace("```python", "").replace("```", "")
             best_idx = int(reference_idx)
+            log.info(f"New best score: {best_score} (improved)")
     else:
         if score >= best_score:
             best_score = score
             base_solution = merged_code.replace("```python", "").replace("```", "")
             best_idx = int(reference_idx)
+            log.info(f"New best score: {best_score} (improved)")
     callback_context.state[f"best_score_{task_id}"] = best_score
     callback_context.state[f"base_solution_{task_id}"] = base_solution
     callback_context.state[f"best_idx_{task_id}"] = best_idx
@@ -227,18 +244,21 @@ def prepare_task(
     callback_context: callback_context_module.CallbackContext
 ) -> Optional[types.Content]:
     """Prepares things for the task."""
+    log.info("Preparing task...")
     config_dict = dataclasses.asdict(config.CONFIG)
     for key in config_dict:
         callback_context.state[key] = config_dict[key]
     callback_context.state["start_time"] = time.time()
     # fix randomness
     common_util.set_random_seed(callback_context.state["seed"])
+    log.info(f"Random seed set to: {callback_context.state['seed']}")
     task_name = callback_context.state.get("task_name", "")
     data_dir = callback_context.state.get("data_dir", "")
     task_desc_path = os.path.join(data_dir, task_name, "task_description.txt")
     with open(task_desc_path, "r", encoding="utf-8") as f:
         task_description = f.read()
     callback_context.state["task_description"] = task_description
+    log.info(f"Task prepared: {task_name}")
     return None
 
 
@@ -251,6 +271,7 @@ def create_workspace(
     task_name = callback_context.state.get("task_name", "")
     task_id = callback_context.agent_name.split("_")[-1]
     run_cwd = os.path.join(workspace_dir, task_name, task_id)
+    log.info(f"Creating workspace: {run_cwd}")
     if os.path.exists(run_cwd):
       shutil.rmtree(run_cwd)
     # make required directories
@@ -271,6 +292,7 @@ def create_workspace(
                     os.path.join(data_dir, task_name, file),
                     os.path.join(workspace_dir, task_name, task_id, "input"),
                 )
+    log.info(f"Workspace created with {len(files)} files copied")
     return None
 
 

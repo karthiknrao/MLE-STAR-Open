@@ -2,7 +2,7 @@
 # MLE-STAR-Open (Unofficial)
 
 A Google-free, local-friendly reimplementation of the MLE-STAR multi‑agent ML engineering pipeline.  
-Uses OpenAI‑compatible LLM APIs (OpenRouter; planned local Ollama) and DuckDuckGo search.  
+Uses OpenAI‑compatible LLM APIs (OpenRouter; planned local Ollama) and SearXNG search.  
 Not affiliated with the original authors or Google.
 
 ---
@@ -12,7 +12,7 @@ Not affiliated with the original authors or Google.
 - Multi-agent stages: initialization → refinement → ensembling → submission
 - OpenRouter LLM backend (free-tier; rate limits apply)
 - Deferred local LLM (Ollama) adapter (see Archive.md for rationale)
-- DuckDuckGo search (no API key)
+- SearXNG search (self-hosted, local)
 - Automated basic leakage / data usage checks
 - Minimal runner for low token usage
 - Kaggle submission formatting helper

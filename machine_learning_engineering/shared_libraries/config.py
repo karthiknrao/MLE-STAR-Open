@@ -19,7 +19,7 @@ class DefaultConfig:
     lower: bool = True  # True if a lower value of the metric is better.
     # Directory used for saving intermediate outputs, results, logs.
     workspace_dir: str = os.path.join(_PKG_ROOT, "workspace")
-    agent_model: str = os.environ.get("ROOT_AGENT_MODEL", "meta-llama/llama-3.1-8b-instruct:free")  # Name/ID of the LLM model (OpenAI-compatible).
+    agent_model: str = os.environ.get("ROOT_AGENT_MODEL", "deepseek/deepseek-v3.2")  # Name/ID of the LLM model (OpenAI-compatible).
     task_description: str = ""  # The detailed description of the task.
     task_summary: str = ""  # The concise summary of the task.
     start_time: float = 0.0  # Timestamp indicating the start time of the task. Typically represented in seconds since the epoch.

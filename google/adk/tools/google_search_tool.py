@@ -1,4 +1,4 @@
-# Free replacement for Google Search tool using DuckDuckGo.
+# Free replacement for Google Search tool using SearXNG.
 from __future__ import annotations
 
 from typing import List, Dict

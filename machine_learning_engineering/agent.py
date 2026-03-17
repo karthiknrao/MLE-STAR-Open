@@ -7,6 +7,9 @@ from google.genai import types
 from google.adk.agents import callback_context as callback_context_module
 
 from google.adk import agents
+from machine_learning_engineering.shared_libraries.logger import get_logger
+
+log = get_logger("agent")
 from machine_learning_engineering.sub_agents.initialization import agent as initialization_agent_module
 from machine_learning_engineering.sub_agents.refinement import agent as refinement_agent_module
 from machine_learning_engineering.sub_agents.ensemble import agent as ensemble_agent_module
@@ -22,8 +25,10 @@ def save_state(
     workspace_dir = callback_context.state.get("workspace_dir", "")
     task_name = callback_context.state.get("task_name", "")
     run_cwd = os.path.join(workspace_dir, task_name)
+    log.info(f"Saving final state to {run_cwd}/final_state.json")
     with open(os.path.join(run_cwd, "final_state.json"), "w") as f:
         json.dump(callback_context.state.to_dict(), f, indent=2)
+    log.info("Final state saved successfully")
     return None
 
 

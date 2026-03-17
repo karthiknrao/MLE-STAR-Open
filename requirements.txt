@@ -7,7 +7,7 @@ openai
 httpx
 python-dotenv
 pydantic
-duckduckgo-search
+requests
 
 # ML stack
 numpy
